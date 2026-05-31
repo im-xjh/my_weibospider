@@ -33,7 +33,7 @@ class CommentSpider(Spider):
         # 如果外部没传IDs，就走内部预设
         if not self.ids_to_process:
             # 这里给一个演示用途的 mblogid
-            self.ids_to_process = [""]  # 举例
+            self.ids_to_process = ["QjqIAw7Vl"]  # 举例
 
         for idx, mblogid in enumerate(self.ids_to_process):
             mblogid = (mblogid or "").strip()

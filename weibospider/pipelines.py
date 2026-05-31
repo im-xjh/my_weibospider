@@ -21,7 +21,7 @@ class JsonWriterPipeline(object):
         if mode == 'tweet_spider_by_keyword':
             now = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
             filename = f"{mode}_{now}.jsonl"
-            output_dir = '../output'
+            output_dir = 'output'
             if not os.path.exists(output_dir):
                 os.makedirs(output_dir)
             self.file = open(os.path.join(output_dir, filename), 'wt', encoding='utf-8')
@@ -31,7 +31,7 @@ class JsonWriterPipeline(object):
         is_single = getattr(spider, 'is_single', False)
         single_id = getattr(spider, 'single_id', None)
 
-        output_dir = '../output'
+        output_dir = 'output'
         if not os.path.exists(output_dir):
             os.makedirs(output_dir)
 

@@ -23,7 +23,7 @@ class UserSpider(Spider):
         # 若外部未指定，则使用默认示例 user_id
         if not self.ids_to_process:
             self.logger.info("No IDs provided, using example user ID.")
-            self.ids_to_process = ['6148092570']
+            self.ids_to_process = ['1000124571']
 
         for idx, identifier in enumerate(self.ids_to_process):
             # 如果 identifier 包含字母，视为微博 mblogid，先抓微博详情获取 user_id
@@ -91,15 +91,32 @@ class UserSpider(Spider):
         item = parse_user_info(user_data)
         item['user_id'] = item.get('_id', response.meta.get('user_id', ''))
 
-        # 请求详情补充
+        # 请求详情补充（允许 403 进入解析，便于排查风控/权限问题）
         detail_url = f"https://weibo.com/ajax/profile/detail?uid={item['user_id']}"
-        yield Request(detail_url, callback=self.parse_detail, meta={'item': item})
+        yield Request(
+            detail_url,
+            callback=self.parse_detail,
+            meta={
+                'item': item,
+                'handle_httpstatus_list': [403],
+                'debug_label': 'profile_detail',
+            },
+            headers=self._build_detail_headers(item['user_id'], response.request),
+        )
 
     @staticmethod
     def parse_detail(response):
         """
         解析用户详情页，补充字段
         """
+        if response.status == 403:
+            snippet = response.text[:300].replace("\n", " ")
+            response.logger.warning(
+                f"detail 403 for user_id {response.meta.get('item', {}).get('user_id', '')}: {snippet}"
+            )
+            # 403 时仍然返回基础 item，避免数据全部丢失
+            yield response.meta['item']
+            return
         item = response.meta['item']
         try:
             data_json = json.loads(response.text)
@@ -118,3 +135,42 @@ class UserSpider(Spider):
         if 'education' in data_detail:
             item['education'] = data_detail['education']
         yield item
+
+    @staticmethod
+    def _extract_xsrf_from_cookie(cookie_header: str) -> str:
+        if not cookie_header:
+            return ''
+        for part in cookie_header.split(';'):
+            part = part.strip()
+            if part.startswith('XSRF-TOKEN='):
+                return part.split('=', 1)[1]
+        return ''
+
+    def _build_detail_headers(self, user_id: str, request):
+        """
+        模拟浏览器请求头，补齐 XSRF，避免 profile/detail 被风控。
+        """
+        headers = {
+            'Accept': 'application/json, text/plain, */*',
+            'Accept-Language': 'zh-CN,zh;q=0.9',
+            'Accept-Encoding': 'gzip, deflate',
+            'Origin': 'https://weibo.com',
+            'Referer': f'https://weibo.com/u/{user_id}',
+            'Sec-Fetch-Site': 'same-origin',
+            'Sec-Fetch-Mode': 'cors',
+            'Sec-Fetch-Dest': 'empty',
+            'X-Requested-With': 'XMLHttpRequest',
+            'MWeibo-Pwa': '1',
+        }
+
+        xsrf_token = request.headers.get('X-XSRF-TOKEN') or ''
+        if isinstance(xsrf_token, (bytes, bytearray)):
+            xsrf_token = xsrf_token.decode('utf-8', 'ignore')
+        if not xsrf_token:
+            cookie_header = request.headers.get('Cookie') or ''
+            if isinstance(cookie_header, (bytes, bytearray)):
+                cookie_header = cookie_header.decode('utf-8', 'ignore')
+            xsrf_token = self._extract_xsrf_from_cookie(cookie_header)
+        if xsrf_token:
+            headers['X-XSRF-TOKEN'] = xsrf_token
+        return headers

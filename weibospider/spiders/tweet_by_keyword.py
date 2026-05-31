@@ -36,10 +36,10 @@ class TweetSpiderByKeyword(Spider):
         return scopes
 
     def start_requests(self):
-        keywords = ["封存"]
-        start_time = datetime.datetime(year=2025, month=11, day=28, hour=12)
-        end_time = datetime.datetime(year=2025, month=11, day=28, hour=13)
-        is_split_by_hour = True
+        keywords = ["蔡磊"]
+        start_time = datetime.datetime(year=2025, month=11, day=27, hour=0)
+        end_time = datetime.datetime(year=2026, month=1, day=30, hour=0)
+        is_split_by_hour = False
 
         for keyword in keywords:
             scopes = self._build_timescopes(start_time, end_time, is_split_by_hour)

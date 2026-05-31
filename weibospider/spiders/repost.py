@@ -17,7 +17,7 @@ class RepostSpider(Spider):
 
     def start_requests(self):
         if not self.ids_to_process:
-            self.ids_to_process = ["P5IUOlOur"]  # 仅示例
+            self.ids_to_process = ["QjqIAw7Vl"]  # 仅示例
 
         for idx, mblogid in enumerate(self.ids_to_process):
             mid = url_to_mid(mblogid)

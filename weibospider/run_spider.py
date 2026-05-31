@@ -12,6 +12,8 @@ from spiders.follower import FollowerSpider
 from spiders.user import UserSpider
 from spiders.fan import FanSpider
 from spiders.repost import RepostSpider
+from spiders.aisearch import AISearchSpider
+from spiders.tweet_by_topic import TweetSpiderByTopic
 from scrapy.utils.ossignal import install_shutdown_handlers
 
 # 移除默认的信号处理
@@ -39,6 +41,20 @@ def parse_external_file(mode, file_path):
             try:
                 data = json.loads(line)
             except json.JSONDecodeError:
+                data = None
+
+            # 智搜：直接读取 url 或整行字符串
+            if mode == 'aisearch':
+                if isinstance(data, dict):
+                    url = data.get('url') or data.get('aisearch_url') or data.get('ai_url')
+                    if url:
+                        ids.append(url)
+                        continue
+                # 如果不是 JSON 行，则把原始行当作 URL
+                ids.append(line)
+                continue
+
+            if data is None:
                 continue
 
             # 评论 / 转发 / 按微博 ID 抓取：取 mblogid
@@ -87,6 +103,7 @@ if __name__ == '__main__':
 
     # 仅当有需要时，可在此扩展映射
     mode_to_spider = {
+        'aisearch': AISearchSpider,
         'comment': CommentSpider,
         'repost': RepostSpider,
         'fan': FanSpider,
@@ -97,6 +114,7 @@ if __name__ == '__main__':
         'tweet_by_tweet_id': TweetSpiderByTweetID,
         'tweet_by_user_id': TweetSpiderByUserID,
         'tweet_by_keyword': TweetSpiderByKeyword,
+        'tweet_by_topic': TweetSpiderByTopic,
     }
 
     spider_class = mode_to_spider.get(mode)
@@ -104,9 +122,17 @@ if __name__ == '__main__':
         print(f"Unsupported mode: {mode}")
         exit(1)
 
-    # 如果指定了 user_ids_file，则从文件中批量读取
-    if user_ids_file:
+    # 优先尝试使用 Spider 自带的自定义加载器
+    if hasattr(spider_class, "load_inputs"):
+        # 如果提供了外部文件参数，则传递给 load_inputs；否则传 None (让其使用默认配置)
+        ids_list = spider_class.load_inputs(user_ids_file)
+    # 如果指定了 user_ids_file，则从文件中批量读取 (旧逻辑 fallback)
+    elif user_ids_file:
         ids_list = parse_external_file(mode, user_ids_file)
+    else:
+        ids_list = []
+
+    if ids_list:
         # 是否只有一个 ID
         if len(ids_list) == 1:
             process.crawl(
@@ -123,13 +149,12 @@ if __name__ == '__main__':
                 single_id=None
             )
     else:
-        # 未指定文件 => 采用爬虫内部默认的“单一”或“内置”逻辑
-        # 此处仍需告知爬虫我们是否只有一个 ID
-        # 但如果爬虫里自带多个ID也无妨，这里给个默认 is_single=False 即可
+        # 未指定文件且没有默认加载 => 尝试单一 ID 模式或测试模式
         process.crawl(
             spider_class,
             ids_to_process=None,
-            is_single=True,   # 这里默认为 True，表示代码内通常写死一个 ID
+            # 这里默认为 True，表示代码内通常写死一个 ID
+            is_single=True,
             single_id=None
         )
 
