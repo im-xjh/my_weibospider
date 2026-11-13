@@ -7,12 +7,17 @@ uv.lock
 .history/
 
 # Local auth
+weibospider/cookies.json
 
 # Logs
 weibospider/logs/
+fix_log/
 
 # Debug responses
 weibospider/output/debug_responses/
+weibospider/sample.jsonl
+
 # Local proxy config (expired)
+weibospider/proxy_config*.json
 # macOS
 .DS_Store
